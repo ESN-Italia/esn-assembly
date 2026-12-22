@@ -5,7 +5,7 @@ on:
       - esn-assembly-italy-2
     types: [opened, synchronize, reopened]
 concurrency:
-  group: deploy
+  group: deploy-dev # apart, so that a run waiting for approval does not hold the other stage
   cancel-in-progress: false
 env:
   AWS_REGION: 'eu-south-1' #Change to reflect your Region
@@ -17,6 +17,7 @@ permissions:
 jobs:
   build-back-end:
     runs-on: ubuntu-latest
+    environment: dev # waits for an approval; AWS accepts only approved jobs
     defaults:
       run:
         working-directory: back-end
@@ -46,6 +47,7 @@ jobs:
         run: npm run deploy -- --context stage=dev --all --require-approval never
   build-front-end:
     runs-on: ubuntu-latest
+    environment: dev # waits for an approval; AWS accepts only approved jobs
     defaults:
       run:
         working-directory: front-end

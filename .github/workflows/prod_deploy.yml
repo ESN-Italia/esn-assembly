@@ -3,7 +3,7 @@ on:
   push:
     branches: [ esn-assembly-italy-2 ]
 concurrency:
-  group: deploy
+  group: deploy-prod # apart, so that a run waiting for approval does not hold the other stage
   cancel-in-progress: false
 env:
   AWS_REGION : "eu-south-1" #Change to reflect your Region
@@ -15,6 +15,7 @@ permissions:
 jobs:
   build-back-end:
     runs-on: ubuntu-latest
+    environment: prod # waits for an approval; AWS accepts only approved jobs
     defaults:
       run:
         working-directory: back-end
@@ -44,6 +45,7 @@ jobs:
         run: npm run deploy -- --context stage=prod --all --require-approval never
   build-front-end:
     runs-on: ubuntu-latest
+    environment: prod # waits for an approval; AWS accepts only approved jobs
     needs: [build-back-end]
     defaults:
       run:
@@ -71,6 +73,3 @@ jobs:
         run: npx ionic build --configuration production
       - name: "Deploy"
         run: bash cd.sh prod
-
-
-
