@@ -13,20 +13,36 @@ permissions:
       id-token: write   # This is required for requesting the JWT
       contents: read    # This is required for actions/checkout
 jobs:
-  build-back-end:
+  deploy:
+    # one job for back-end and front-end: one approval, and the front-end goes out only after the back-end
     runs-on: ubuntu-latest
     environment: prod # waits for an approval; AWS accepts only approved jobs
-    defaults:
-      run:
-        working-directory: back-end
     steps:
       - uses: actions/checkout@v4
       - name: "Setup Node.js"
         uses: actions/setup-node@v4
         with:
           node-version: '20.x'
-      - name: "Install dependencies"
+      - name: "Back-end: install dependencies"
         run: npm ci
+        working-directory: back-end
+      - name: "Back-end: lint"
+        run: npm run lint
+        working-directory: back-end
+      - name: "Front-end: install dependencies"
+        run: npm ci
+        working-directory: front-end
+      - name: "Front-end: lint"
+        run: npm run lint
+        working-directory: front-end
+      - name: "Front-end: compile"
+        run: npx ionic build --configuration production
+        working-directory: front-end
+      # after the front-end, which reads the back-end's models: this leaves .js files next to them
+      - name: "Back-end: compile"
+        run: npm run compile
+        working-directory: back-end
+      # only now that everything compiles
       - name: configure aws credentials
         uses: aws-actions/configure-aws-credentials@v1.7.0
         with:
@@ -37,39 +53,9 @@ jobs:
       - name: Sts GetCallerIdentity
         run: |
           aws sts get-caller-identity
-      - name: "Lint"
-        run: npm run lint
-      - name: "Compile"
-        run: npm run compile
-      - name: "Deploy"
+      - name: "Back-end: deploy"
         run: npm run deploy -- --context stage=prod --all --require-approval never
-  build-front-end:
-    runs-on: ubuntu-latest
-    environment: prod # waits for an approval; AWS accepts only approved jobs
-    needs: [build-back-end]
-    defaults:
-      run:
-        working-directory: front-end
-    steps:
-      - uses: actions/checkout@v4
-      - name: "Setup Node.js"
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20.x'
-      - name: "Install back-end dependencies"
-        run: npm ci
         working-directory: back-end
-      - name: "Install dependencies"
-        run: npm ci
-      - name: configure aws credentials
-        uses: aws-actions/configure-aws-credentials@v1.7.0
-        with:
-          role-to-assume: arn:aws:iam::186551776547:role/GitHubActions #change to reflect your IAM role’s ARN
-          role-session-name: GitHub_to_AWS_via_FederatedOIDC
-          aws-region: ${{ env.AWS_REGION }}
-      - name: "Lint"
-        run: npm run lint
-      - name: "Compile"
-        run: npx ionic build --configuration production
-      - name: "Deploy"
+      - name: "Front-end: deploy"
         run: bash cd.sh prod
+        working-directory: front-end
